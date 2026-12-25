@@ -1,0 +1,489 @@
+/* ==========================================================================
+   贪吃蛇 · 响应式暗色样式
+   与 index.html 的固定结构契约配合使用：
+   main.game > .hud / .canvas-wrap(canvas#game + #overlay.overlay) / .controls / .dpad
+   ========================================================================== */
+
+/* ---------- 设计变量 ---------- */
+:root {
+  color-scheme: dark;
+
+  --bg-0: #070b12;
+  --bg-1: #0d1420;
+  --bg-panel: #111a29;
+  --bg-panel-2: #16233a;
+
+  --line: #24344d;
+  --line-strong: #33507a;
+
+  --text: #e8eef7;
+  --text-muted: #93a4bd;
+  --text-dim: #6b7d97;
+
+  --accent: #34d399;
+  --accent-strong: #10b981;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --accent-glow: rgba(52, 211, 153, 0.35);
+
+  --gold: #fbbf24;
+
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 10px;
+
+  --shadow-panel: 0 18px 50px rgba(0, 0, 0, 0.55), 0 2px 0 rgba(255, 255, 255, 0.04) inset;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+
+/* ---------- 基础重置 ---------- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+  overflow-x: hidden;
+
+  background:
+    radial-gradient(1200px 600px at 50% -10%, rgba(52, 211, 153, 0.12), transparent 60%),
+    radial-gradient(900px 500px at 110% 110%, rgba(56, 189, 248, 0.08), transparent 55%),
+    linear-gradient(180deg, var(--bg-1) 0%, var(--bg-0) 100%);
+  background-attachment: fixed;
+}
+
+img,
+canvas {
+  max-width: 100%;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* 逻辑层切换显隐的统一工具类（必须带 !important，避免被 #overlay 等更高优先级规则覆盖） */
+.hidden {
+  display: none !important;
+}
+
+/* ---------- 游戏主容器 ---------- */
+.game {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, rgba(22, 35, 58, 0.92) 0%, rgba(13, 20, 32, 0.94) 100%);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-panel);
+}
+
+/* ---------- 顶部计分栏 ---------- */
+.hud {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(7, 11, 18, 0.55);
+  border: 1px solid var(--line);
+}
+
+.hud > * {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+/* 右侧（最高分）靠右对齐，左侧（得分）靠左对齐 */
+.hud > :last-child {
+  justify-content: flex-end;
+}
+
+#score,
+#best-score {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent);
+  text-shadow: 0 0 18px var(--accent-glow);
+}
+
+#best-score {
+  color: var(--gold);
+  text-shadow: 0 0 18px rgba(251, 191, 36, 0.35);
+}
+
+/* ---------- 画布区域 ---------- */
+.canvas-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-md);
+  background: #060a11;
+  overflow: hidden;
+  /* 防止触屏滑动时页面跟随滚动 */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+canvas#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background:
+    radial-gradient(circle at 50% 40%, #0e1726 0%, #070c14 70%, #05080e 100%);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.65);
+  touch-action: none;
+}
+
+/* 结束/暂停/待开始遮罩：绝对定位覆盖整块画布 */
+#overlay,
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  border-radius: var(--radius-md);
+  background: rgba(5, 9, 16, 0.78);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  transition: opacity 0.2s ease;
+}
+
+#overlay-title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+  color: var(--text);
+  text-shadow: 0 4px 24px rgba(0, 0, 0, 0.6);
+}
+
+#overlay-text {
+  margin: 0;
+  max-width: 26ch;
+  font-size: 0.95rem;
+  line-height: 1.7;
+  color: var(--text-muted);
+  white-space: pre-line;
+}
+
+#overlay p,
+#overlay .overlay-hint,
+#overlay small {
+  margin: 0;
+  max-width: 28ch;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+}
+
+/* ---------- 控制按钮（开始 / 暂停 / 重新开始） ---------- */
+.controls {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+}
+
+.controls button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 0.95rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+
+  color: var(--text);
+  background: linear-gradient(180deg, var(--bg-panel-2) 0%, var(--bg-panel) 100%);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: transform 0.12s ease, background-color 0.18s ease, border-color 0.18s ease,
+    box-shadow 0.18s ease, color 0.18s ease;
+}
+
+.controls button:hover {
+  border-color: var(--accent);
+  color: #ffffff;
+  background: linear-gradient(180deg, #1b2c47 0%, #142137 100%);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+
+.controls button:active {
+  transform: translateY(1px) scale(0.985);
+  background: linear-gradient(180deg, #122036 0%, #0d1728 100%);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* 主按钮（开始）用强调色区分 */
+#start-btn {
+  color: #052e22;
+  background: linear-gradient(180deg, #4ade80 0%, var(--accent-strong) 100%);
+  border-color: var(--accent);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 0 18px var(--accent-glow);
+}
+
+#start-btn:hover {
+  color: #032318;
+  background: linear-gradient(180deg, #6ee7a8 0%, #16c98d 100%);
+}
+
+#start-btn:active {
+  background: linear-gradient(180deg, #34d399 0%, #0ea371 100%);
+}
+
+.controls button:focus-visible,
+.dpad button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- 屏幕方向键（三行三列） ---------- */
+.dpad {
+  display: grid;
+  grid-template-columns: repeat(3, var(--dpad-size, 56px));
+  grid-template-rows: repeat(3, var(--dpad-size, 56px));
+  grid-template-areas:
+    ".    up    ."
+    "left .     right"
+    ".    down  .";
+  justify-content: center;
+  justify-items: stretch;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  margin: 2px auto 0;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+}
+
+.dpad button,
+.dpad [data-dir] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 100%;
+  height: 100%;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1;
+
+  color: var(--text);
+  background: linear-gradient(180deg, rgba(22, 35, 58, 0.95) 0%, rgba(13, 20, 32, 0.98) 100%);
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.4), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+  cursor: pointer;
+
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.1s ease, background-color 0.15s ease, border-color 0.15s ease,
+    box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.dpad button:hover,
+.dpad [data-dir]:hover {
+  border-color: var(--accent);
+  color: #ffffff;
+  background: linear-gradient(180deg, #1c2f4d 0%, #14223a 100%);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 3px 0 rgba(0, 0, 0, 0.4);
+}
+
+.dpad button:active,
+.dpad [data-dir]:active,
+.dpad button.is-pressed {
+  transform: translateY(2px) scale(0.96);
+  border-color: var(--accent);
+  color: var(--accent);
+  background: linear-gradient(180deg, #122036 0%, #0b1424 100%);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* 按 data-dir 落位：上居中第一行，左/右分居第二行两侧，下居中第三行 */
+.dpad [data-dir="up"] {
+  grid-area: up;
+}
+.dpad [data-dir="left"] {
+  grid-area: left;
+}
+.dpad [data-dir="right"] {
+  grid-area: right;
+}
+.dpad [data-dir="down"] {
+  grid-area: down;
+}
+
+/* ---------- 操作说明 / 页脚文字 ---------- */
+.game > .hint,
+.game > p,
+.hint {
+  margin: 0;
+  text-align: center;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  color: var(--text-dim);
+  letter-spacing: 0.01em;
+}
+
+/* ---------- 中等宽度以下：稍收紧凑 ---------- */
+@media (max-width: 480px) {
+  body {
+    padding: 12px 10px;
+    justify-content: flex-start;
+    gap: 12px;
+  }
+
+  .game {
+    max-width: 100%;
+    padding: 12px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+
+  .hud {
+    padding: 8px 12px;
+  }
+
+  .hud > * {
+    font-size: 0.88rem;
+  }
+
+  #score,
+  #best-score {
+    font-size: 1.2rem;
+  }
+
+  .controls {
+    gap: 8px;
+  }
+
+  .controls button {
+    min-height: 44px;
+    padding: 8px 6px;
+    font-size: 0.88rem;
+  }
+
+  #overlay,
+  .overlay {
+    padding: 16px;
+  }
+
+  #overlay-title {
+    font-size: 1.45rem;
+  }
+
+  #overlay-text {
+    font-size: 0.88rem;
+  }
+}
+
+/* 窄屏：方向键用视口宽度自适应，但始终 ≥48px */
+@media (max-width: 380px) {
+  .dpad {
+    --dpad-size: clamp(48px, 15.5vw, 56px);
+    gap: 6px;
+  }
+
+  .controls button {
+    font-size: 0.84rem;
+    letter-spacing: 0;
+  }
+}
+
+/* ---------- 横屏矮视口：压缩纵向留白 ---------- */
+@media (max-height: 560px) and (orientation: landscape) {
+  body {
+    justify-content: flex-start;
+    padding-block: 10px;
+  }
+
+  .game {
+    gap: 8px;
+    padding: 10px;
+  }
+
+  .dpad {
+    --dpad-size: 46px;
+    gap: 6px;
+  }
+}
+
+/* ---------- 降低动态效果偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
