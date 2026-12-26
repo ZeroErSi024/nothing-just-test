@@ -40,7 +40,12 @@ python3 -m http.server 8000
 
 ## 在线访问与部署
 
-计划中的 GitHub Pages 在线地址：<https://zeroersi024.github.io/nothing-just-test/>
+**在线试玩地址（已上线）：<https://zeroersi024.github.io/nothing-just-test/>**
+
+- 托管方式：GitHub Pages（Deploy from a branch，`main` 分支，根目录 `/`）
+- 部署状态：已构建完成（Pages 状态 `built`），页面与 `style.css`、`game.js` 均可通过 HTTPS 访问，内容与仓库文件一致
+- 仓库可见性：为使免费账号能够启用 GitHub Pages，仓库 `ZeroErSi024/nothing-just-test` 已设为 **Public（公开）**，仓库内所有文件（含本说明）对所有人可见
+- 更新方式：后续推送到 `main` 分支后，GitHub Pages 会自动重新构建并发布
 
 ### 部署到 GitHub Pages
 
@@ -57,11 +62,9 @@ python3 -m http.server 8000
 
 > ⚠️ **注意：私有仓库与 GitHub Pages 的限制**
 >
-> GitHub Pages 目前在 **private（私有）仓库**上仅对 GitHub Pro、Team、Enterprise 等付费套餐开放。本仓库 `ZeroErSi024/nothing-just-test` 为私有仓库，如果当前账号是免费套餐，**无法直接为它开启 Pages**，上面的在线地址在开启成功前不会生效。
->
-> 此时有两种选择：
-> - 将仓库可见性改为 **Public**（公开），再按上述步骤开启 Pages；
-> - 或改用下面的**备选免费托管平台**，无需公开仓库，也无需付费。
+> GitHub Pages 目前在 **private（私有）仓库**上仅对 GitHub Pro、Team、Enterprise 等付费套餐开放。本仓库原先为私有仓库且账号为免费套餐，无法直接开启 Pages；现仓库已改为 **公开（Public）** 并成功启用 Pages，在线地址已生效。若日后需要改回私有仓库，Pages 站点将随之失效，可考虑改用下面的**备选免费托管平台**（无需公开仓库，也无需付费）。
+
+> 操作提示：GitHub REST API 创建 Pages 站点应使用 `POST /repos/{owner}/{repo}/pages`（请求体 `{"source":{"branch":"main","path":"/"}}`）；对尚未创建站点的仓库调用 `PUT` 会返回 404。
 
 ### 备选免费托管
 
