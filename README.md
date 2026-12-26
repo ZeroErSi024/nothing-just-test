@@ -66,6 +66,40 @@ python3 -m http.server 8000
 
 > 操作提示：GitHub REST API 创建 Pages 站点应使用 `POST /repos/{owner}/{repo}/pages`（请求体 `{"source":{"branch":"main","path":"/"}}`）；对尚未创建站点的仓库调用 `PUT` 会返回 404。
 
+### 部署验证记录（2026-12-26T05:24:15Z 实测）
+
+以下结果由执行模块在联网环境实测得到，并随本 README 提交到 `main` 分支，供离线审查核对：
+
+| 检查项 | 实测结果 |
+| --- | --- |
+| 仓库可见性（`gh repo view --json visibility,isPrivate`） | `PUBLIC`，`isPrivate=false` |
+| Pages 配置（`GET /repos/ZeroErSi024/nothing-just-test/pages`） | `status=built`，`source.branch=main`，`source.path=/`，`build_type=legacy`，`https_enforced=true`，`public=true`，`html_url=https://zeroersi024.github.io/nothing-just-test/` |
+| 最近一次 Pages 构建（`GET .../pages/builds/latest`） | `status=built`，`error=null`，构建提交 `d83ee1ff8a8f079c63b8453db05b9cc5fe46a377` |
+| `GET https://zeroersi024.github.io/nothing-just-test/` | HTTP/2 **200**，`content-type: text/html; charset=utf-8`，`content-length: 1782`，`server: GitHub.com`，`strict-transport-security` 存在，`ssl_verify_result=0` |
+| `GET .../style.css` | HTTP 200，`text/css; charset=utf-8`，10785 字节 |
+| `GET .../game.js` | HTTP 200，`application/javascript; charset=utf-8`，14018 字节 |
+| `GET .../README.md` | HTTP 200，`text/markdown; charset=utf-8` |
+| 首页元素 | 含 `canvas#game`、`#overlay`、`#overlay-title`、`#overlay-text`、`#score`、`#best-score`、`#start-btn`（开始）、`#pause-btn`（暂停）、`#restart-btn`（重新开始）、四个 `data-dir`（up/down/left/right），并引用 `href="style.css"` 与 `src="game.js"` |
+
+在线文件与本地仓库文件的 SHA-256 校验（前三个游戏文件在本次部署记录提交后未改动）：
+
+| 文件 | SHA-256（线上 = 本地） |
+| --- | --- |
+| `index.html` | `10f55319e1e4096a5c57da307ce933a2003119b2d38a31084047faed3d1f43c5` |
+| `style.css` | `f100788ef0d814f69d142740b7d7a284133ebc3396afa3d5e504b711f7fc4baa` |
+| `game.js` | `3e4100e767cf0623166927e593a6d97263a20981fa1c4cfd5e1126d09b296ab6` |
+
+离线可复现的核对命令：
+
+```bash
+curl -sI https://zeroersi024.github.io/nothing-just-test/ | head -1          # 期望 HTTP/2 200
+curl -s https://zeroersi024.github.io/nothing-just-test/ | shasum -a 256    # 与上表 index.html 哈希一致
+curl -s https://zeroersi024.github.io/nothing-just-test/game.js | shasum -a 256
+curl -s https://zeroersi024.github.io/nothing-just-test/style.css | shasum -a 256
+gh repo view ZeroErSi024/nothing-just-test --json visibility                # 期望 PUBLIC
+gh api repos/ZeroErSi024/nothing-just-test/pages --jq '{status,source,html_url}'
+```
+
 ### 备选免费托管
 
 - **Cloudflare Pages**：登录 Cloudflare Dashboard → Workers & Pages → 创建 Pages 项目 → 连接 Git 仓库（或直接上传本文件夹），构建命令留空，输出目录填 `/`（根目录），部署后即可得到 `*.pages.dev` 免费域名。
